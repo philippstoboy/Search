@@ -277,6 +277,7 @@ struct Command: Identifiable {
         // beside ⌘[ and ⌘], which go back and forward).
         Command("view.foldGroups", "Fold All Groups", .view, KeyCombo("[", option: true)) { $0.foldAllGroups(true) },
         Command("view.unfoldGroups", "Unfold All Groups", .view, KeyCombo("]", option: true)) { $0.foldAllGroups(false) },
+        Command("view.tidyTabs", "Tidy Tabs", .view, nil) { $0.tidyTabs() },
         Command("view.reload", "Reload Page", .view, KeyCombo("r")) { $0.reload() },
         Command("view.reloadOrigin", "Reload Page From Origin", .view, KeyCombo("r", option: true)) { $0.reload(fromOrigin: true) },
         Command(SiteDataReload.command, SiteDataReload.title, .view, nil) { $0.clearSiteAndReload() },
@@ -799,4 +800,7 @@ extension Command {
     /// Edit Site Style…: with Your own style for a site off, not listed,
     /// and its key goes on to the page.
     static let styles: Set<String> = ["view.style"]
+    /// Tidy Tabs: with Tidy tabs into groups off, or no model on this Mac, not
+    /// listed, and its key goes on to the page.
+    static let tidy: Set<String> = ["view.tidyTabs"]
 }

@@ -725,6 +725,10 @@ enum SettingsIndex {
               title: "Tidy tab titles", detail: "Apple Intelligence shortens long page titles to what the page is about",
               more: "Made on this Mac by the model built into macOS: nothing about the page leaves it. A tab you named keeps its name, and a page's own title comes back when it changes, until that one is tidied too.",
               keys: ["tabs.tidy"], words: ["apple intelligence", "ai", "title", "short", "clean", "tidy", "arc"], advanced: true, within: "tabs.marks"),
+        .init(id: "tabs.tidyGroups", group: "tabbar", icon: "sparkles",
+              title: "Tidy tabs into groups", detail: "Adds Tidy Tabs to the sidebar's right-click menu, and offers new groups a name",
+              more: "Tidy Tabs sorts the loose tabs of the space you're in into named groups, when you choose it there or in the View menu. Pinned, private and grouped tabs stay as they are, a tab that fits nowhere stays loose, and none is closed. A group you make yourself comes with a name for what it holds: type over it, or press Return. Made on this Mac by the model built into macOS, from the tabs' titles and addresses alone: nothing leaves it.",
+              keys: ["tabs.tidyGroups"], words: ["apple intelligence", "ai", "sort", "group", "groups", "tidy", "clean", "organise", "organize", "arc"], advanced: true, within: "tabs.marks"),
         .init(id: "tabs.mirror", group: "tabwindows", icon: "rectangle.on.rectangle",
               title: "Same tabs in every window", detail: "Every window shows the same open tabs in a space",
               more: "A tab opened, closed, moved, grouped or renamed in one window is so in the others. Each window shows the page on its own, so the same tab can be open in two windows at once. Private tabs stay in their window, and closing a window leaves its tabs in the others.",
@@ -1357,6 +1361,7 @@ enum SettingsIndex {
         case "privacy.clickIDs": return ClickIDs.possible
         case "privacy.gpc": return PrivacySignal.possible
         case "tabs.tidy": return TidyTitles.available
+        case "tabs.tidyGroups": return SmallModel.available
         default: return true
         }
     }

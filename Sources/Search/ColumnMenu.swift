@@ -51,6 +51,10 @@ enum ColumnMenu {
                 LiveFolders.ask(for: browser, in: nil)
             }
         }
+        // The loose tabs into named groups (TidyTabs.swift), where the switch is on.
+        if browser.regularWindow, TidyTabs.offered(browser.prefs) {
+            add("Tidy Tabs") { [weak browser] in browser?.tidyTabs() }.isEnabled = browser.canTidyTabs
+        }
         if let url = pasted(for: browser) {
             menu.addItem(.separator())
             add("Paste and Go") { [weak browser] in browser?.open(url, foreground: true) }

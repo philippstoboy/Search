@@ -104,6 +104,9 @@ struct GroupHeading: View {
 
     private var editing: Bool { !inMap && browser.editingGroupID == group.id }
 
+    /// The name offered to the field, which is as wide as what it opens with.
+    private var offered: String? { browser.groupNameOffer.flatMap { $0.group == group.id ? $0.name : nil } }
+
     /// A look inside, folded, when it is asked for (FolderPeek.swift); not in the map.
     private var measured: Bool { !inMap && browser.prefs.pinFolderPeek }
     private var peeks: Bool { measured && !FolderPeek.listed(group.id, in: browser).isEmpty }
@@ -179,6 +182,7 @@ struct GroupHeading: View {
                 .padding(10)
                 .keepsNameKeys($focused, while: { editing }, end: commit)
                 .onSubmit(commit)
+                .modifier(TakesNameOffer(browser: browser, group: group, draft: $draft))
                 .onExitCommand { browser.editingGroupID = nil }
                 .onAppear {
                     draft = group.name
@@ -192,9 +196,10 @@ struct GroupHeading: View {
                 TextField("Group name", text: $draft)
                     .textFieldStyle(.plain)
                     .font(.system(size: 12.5, weight: .medium))
-                    .frame(width: horizontal ? max(60, Self.width(for: group.name) - 20) : nil)
+                    .frame(width: horizontal ? max(60, Self.width(for: offered ?? group.name) - 20) : nil)
                     .keepsNameKeys($focused, while: { editing }, end: commit)
                     .onSubmit(commit)
+                    .modifier(TakesNameOffer(browser: browser, group: group, draft: $draft))
                     .onExitCommand { browser.editingGroupID = nil }
             } else {
                 Text(group.name)

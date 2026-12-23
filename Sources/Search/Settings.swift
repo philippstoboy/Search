@@ -1228,6 +1228,7 @@ struct SettingsPanel: View {
         case "tabs.doubleClickTitleBar": Switch(on: $prefs.tabRowDoubleClickLikeTitleBar)
         case "tabs.clearKeepsFront": Switch(on: $prefs.clearKeepsFront)
         case "tabs.tidy": Switch(on: $prefs.tidiesTitles)
+        case "tabs.tidyGroups": Switch(on: $prefs.tidiesTabs)
         case "note.groups", "note.awake": Always()
         default: EmptyView()
         }

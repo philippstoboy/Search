@@ -261,6 +261,12 @@ struct SearchApp: App {
                 Button("Unfold All Groups") { browser.foldAllGroups(false) }
                     .shortcut("view.unfoldGroups")
                     .disabled(!browser.canUnfoldAllGroups)
+                // Only once it is on (Settings › Tabs › Tidy tabs into groups).
+                if TidyTabs.offered(browser.prefs) {
+                    Button("Tidy Tabs") { browser.tidyTabs() }
+                        .shortcut("view.tidyTabs")
+                        .disabled(!browser.canTidyTabs)
+                }
                 Divider()
                 Button("Reload Page") { browser.reload() }
                     .shortcut("view.reload")
@@ -2665,6 +2671,7 @@ struct ContentView: View {
                 if Command.archive.contains(command.id), browser.prefs.tabLife == .never { return false }
                 if Command.capture.contains(command.id), !browser.prefs.capturesPages { return false }
                 if Command.styles.contains(command.id), !browser.prefs.sitesStyles { return false }
+                if Command.tidy.contains(command.id), !TidyTabs.offered(browser.prefs) { return false }
                 if command.id == Command.floatingSidebar, !browser.canToggleFloatingSidebar { return false }
                 // An arrow the text system uses moves the caret, whichever
                 // command wears it — Back on ⌘←, or anything else on ⌘↑ or

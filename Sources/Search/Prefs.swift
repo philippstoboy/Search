@@ -1265,6 +1265,11 @@ final class Preferences: ObservableObject {
             if tidiesTitles != oldValue { TidyTitles.turned(tidiesTitles) }
         }
     }
+    /// Tidy Tabs in the column's menu and View's, and a name offered to a new
+    /// group, both from the model built into macOS (TidyTabs.swift).
+    @Published var tidiesTabs: Bool {
+        didSet { store.set(tidiesTabs, forKey: "tabs.tidyGroups") }
+    }
     /// A double-click on a tab renames it, as Rename in its menu does; a
     /// click on the tab you're on still opens its address. Not in the column
     /// of icons, which has no title to type over (see
@@ -2556,6 +2561,7 @@ final class Preferences: ObservableObject {
         tabClickAddressOnly = Retired.off("tabs.clickAddressOnly", store)
         tabClickKeepsName = store.bool(forKey: "tabs.clickKeepsName")
         tidiesTitles = store.bool(forKey: "tabs.tidy")
+        tidiesTabs = store.bool(forKey: "tabs.tidyGroups")
         tabClickRenames = store.bool(forKey: "tabs.clickRenames")
         tabsOutPinless = store.bool(forKey: "tabs.outPinless")
         tabRowDoubleClickLikeTitleBar = store.bool(forKey: "tabs.doubleClickTitleBar")

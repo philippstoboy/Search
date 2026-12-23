@@ -68,7 +68,18 @@ final class Browser: NSObject, ObservableObject {
     @Published var tabGroups: [TabGroup] = [] {
         didSet { groupedRow = nil }
     }
-    @Published var editingGroupID: UUID?
+    @Published var editingGroupID: UUID? {
+        didSet {
+            guard editingGroupID != oldValue else { return }
+            // Its field went: a name still on its way comes too late.
+            groupNaming?.cancel()
+            groupNaming = nil
+            if groupNameOffer != nil { groupNameOffer = nil }
+        }
+    }
+    /// A name for the group being named, from the Mac's own model (TidyTabs.swift).
+    @Published var groupNameOffer: GroupNameOffer?
+    var groupNaming: Task<Void, Never>?
     /// The tab on screen before the last change, and when it changed: a tab
     /// in the column opens as the button goes down (#625), so a tab carried
     /// from there onto the page finds its own page under the hand, and
@@ -8610,6 +8621,7 @@ final class Browser: NSObject, ObservableObject {
         move(tab, toGroup: id)
         // A tab that can't be in a group (a pin, a private one) leaves none behind.
         removeEmptyGroup(id)
+        if editingGroupID == id { offerGroupName(for: id) }
         writeSession(now: true)
         return id
     }
