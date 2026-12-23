@@ -25,6 +25,9 @@ import WebKit
 
 @MainActor
 final class Bench {
+    /// What the stand-in for the Mac's model was asked (`smallmodel`).
+    static var asked: [String] = []
+
     /// The bookmark button's list held off screen for `dropdown popover`.
     static var dropdownHeld: NSViewController?
     /// The icons opened over the page held open while the pointer is
@@ -4878,6 +4881,46 @@ final class Bench {
             else { answer(["error": "place needs a tab id and an index"]); return }
             browser.move(tab, to: to)
             answer(["at": browser.tabs.firstIndex { $0.id == tab.id } ?? -1])
+
+        case "smallmodel":
+            // A stand-in for the Mac's model (SmallModel.swift), so a run
+            // gives the same answers on any Mac: "names" are the groups it
+            // finds, a tab goes to the one its line says, and "wait" is how
+            // long it thinks. "none": it never answers. "invents": it answers
+            // with a name that wasn't offered and a tab that isn't there.
+            // "off": the real one again. "tidy" chooses Tidy Tabs.
+            guard Store.testing else { answer(["error": "smallmodel only works on a --test run"]); return }
+            if request["off"] as? Bool == true { SmallModel.fake = nil }
+            if let on = request["on"] as? Bool { browser.prefs.tidiesTabs = on }
+            if request["names"] != nil || request["none"] != nil {
+                let names = request["names"] as? [String] ?? []
+                let silent = request["none"] as? Bool ?? false, invents = request["invents"] as? Bool ?? false
+                let wait = UInt64((request["wait"] as? Double ?? 0) * 1_000_000_000)
+                SmallModel.fake = SmallModel.Fake(answer: { question in
+                    Bench.asked.append(question)
+                    try? await Task.sleep(nanoseconds: wait)
+                    return silent ? nil : names.joined(separator: "\n")
+                }, choose: { question, _, keys in
+                    Bench.asked.append(question)
+                    var chosen: [String: String] = [:]
+                    for key in keys {
+                        let line = question.split(separator: "\n").first { $0.hasPrefix(key.dropFirst(3) + ". ") }?.lowercased() ?? ""
+                        chosen[key] = names.first { line.contains($0.lowercased()) } ?? (invents ? "Made Up" : "None")
+                    }
+                    if invents { chosen["tab999"] = names.first }
+                    return silent ? nil : chosen
+                })
+            }
+            if request["tidy"] as? Bool == true { browser.tidyTabs() }
+            if let text = request["type"] as? String { (browser.window?.firstResponder as? NSTextView)?.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0)) }
+            let editor = browser.window?.firstResponder as? NSTextView
+            answer(["available": SmallModel.available, "can": browser.canTidyTabs, "working": TidyTabs.working,
+                    "offer": browser.groupNameOffer?.name ?? "", "naming": browser.editingGroupID != nil,
+                    "field": editor?.isFieldEditor == true ? editor?.string ?? "" : "",
+                    "selected": editor?.selectedRange().length ?? 0, "asked": Bench.asked,
+                    "setting": SettingsIndex.item("tabs.tidyGroups") != nil,
+                    "menu": ColumnMenu.make(for: browser).items.filter { $0.title == "Tidy Tabs" }.map(\.isEnabled),
+                    "said": browser.announcement ?? ""])
 
         case "group":
             // Tab groups, as their menus make and change them (TabGroups.swift):
