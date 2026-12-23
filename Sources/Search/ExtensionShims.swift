@@ -83,7 +83,7 @@ enum ExtensionShims {
     nonisolated static let stamp = ".search-shim"
     /// Raised when `prepare` changes what it does to a package, so that
     /// extensions prepared before are prepared again.
-    nonisolated private static let preparation = "12"
+    nonisolated private static let preparation = "13"
     nonisolated static let version: String = {
         SHA256.hash(data: Data((script + PasskeyRelay.page + pageIdle + preparation).utf8)).prefix(8).map { String(format: "%02x", $0) }.joined() + (Store.testing ? "-test" : "")
     }()
@@ -385,12 +385,40 @@ enum ExtensionShims {
     /// its own thread when WebKit wraps or unwraps a CryptoKey. Only switch
     /// backgrounds whose entry point names both APIs and no worker-only
     /// facilities; leave other workers on the guard below.
-    nonisolated private static func needsKeyStorage(_ source: String) -> Bool {
+    ///
+    /// Worker-only means used as the worker's own global, not merely a word
+    /// that reads like one: NordPass's background has "registration" in its
+    /// addresses, "clients" in an error's text and a "message" listener on a
+    /// Worker it holds. Taken for a service worker's, those left it on the
+    /// guard, so the key it seals its storage with was never kept.
+    nonisolated static func needsKeyStorage(_ source: String) -> Bool {
         let database = #/\bindexedDB\b/#.wordBoundaryKind(.simple)
         let key = #/\bsubtle\s*\.\s*(generateKey|importKey|deriveKey|unwrapKey)\s*\(/#.wordBoundaryKind(.simple)
-        let workerAPI = #/\b(importScripts|ServiceWorkerGlobalScope|skipWaiting|clients|registration|oninstall|onactivate|onfetch|onpush)\b|\baddEventListener\s*\(\s*['"](install|activate|fetch|push|sync|message|notificationclick)['"]/#.wordBoundaryKind(.simple)
-        return source.contains(database) && source.contains(key) && !source.contains(workerAPI)
+        guard let workerOnly, source.contains(database), source.contains(key) else { return false }
+        return workerOnly.firstMatch(in: source, range: NSRange(source.startIndex..., in: source)) == nil
     }
+
+    /// What only a service worker's global has, called or set as such.
+    /// NSRegularExpression, for the look behind: another object's property
+    /// of the same name, and one inside a quoted text, don't count.
+    nonisolated private static let workerOnly: NSRegularExpression? = {
+        let bare = #"(?<![\w$."'`/-])"#
+        let global = #"(?<![\w$.])(?:self|globalThis)\s*\.\s*"#
+        let patterns = [
+            #"\bimportScripts\s*\("#,
+            #"\bServiceWorkerGlobalScope\b"#,
+            #"\bskipWaiting\s*\("#,
+            global + #"(?:clients|registration)\b"#,
+            bare + #"clients\s*\.\s*(?:matchAll|claim|openWindow|get)\s*\("#,
+            bare + #"registration\s*\.\s*(?:showNotification|getNotifications|update|unregister|pushManager|sync|periodicSync|navigationPreload|scope|active|waiting|installing|addEventListener)\b"#,
+            "(?:" + bare + "|" + global + #")on(?:install|activate|fetch|push|sync|message|notificationclick|notificationclose)\s*=(?!=)"#,
+            // Lifecycle events come to nothing else, whatever the global is
+            // called here; a message comes to any Worker or port as well.
+            #"\baddEventListener\s*\(\s*['"`](?:install|activate|fetch|push|sync|notificationclick|notificationclose)['"`]"#,
+            "(?:" + bare + "|" + global + #")addEventListener\s*\(\s*['"`]message['"`]"#,
+        ]
+        return try? NSRegularExpression(pattern: patterns.joined(separator: "|"))
+    }()
 
     /// An extension page with the shim's tag as the first thing in its head,
     /// before any script of its own. A page with no `<head>` tag gets it
@@ -1103,6 +1131,93 @@ enum ExtensionShims {
             if (reply && reply.error) throw new Error(reply.error);
             return reply ? reply.value : undefined;
           });
+      // navigator.credentials on the extension's own pages: WebKit refuses
+      // every WebAuthn request there, so the browser answers them as
+      // Chrome's own authenticator does (ExtensionAuthenticator). NordPass
+      // unlocks with Touch ID this way. Anything but a passkey, and a web
+      // page, where Search's passkey patch is, stays WebKit's.
+      if (!inContent && credentials && typeof document !== "undefined" && root.PublicKeyCredential && root.CredentialsContainer) {
+        const { PublicKeyCredential, CredentialsContainer, AuthenticatorAttestationResponse, AuthenticatorAssertionResponse } = root;
+        const encode = (source) => {
+          const bytes = ArrayBuffer.isView(source) ? new Uint8Array(source.buffer, source.byteOffset, source.byteLength) : new Uint8Array(source);
+          let text = "";
+          for (const byte of bytes) text += String.fromCharCode(byte);
+          return btoa(text).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+        };
+        const decode = (text) => Uint8Array.from(atob(text.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0)).buffer;
+        const made = (prototype, values) => {
+          const object = Object.create(prototype);
+          for (const [key, value] of Object.entries(values)) Object.defineProperty(object, key, { value, enumerable: true, configurable: true });
+          return object;
+        };
+        const credential = (r) => {
+          const answer = r.attestationObject
+            ? made(AuthenticatorAttestationResponse.prototype, {
+              clientDataJSON: decode(r.clientDataJSON), attestationObject: decode(r.attestationObject),
+              getAuthenticatorData: () => decode(r.authenticatorData), getPublicKey: () => decode(r.publicKey),
+              getPublicKeyAlgorithm: () => -7, getTransports: () => ["internal"],
+            })
+            : made(AuthenticatorAssertionResponse.prototype, {
+              clientDataJSON: decode(r.clientDataJSON), authenticatorData: decode(r.authenticatorData),
+              signature: decode(r.signature), userHandle: r.userHandle ? decode(r.userHandle) : null,
+            });
+          const response = r.attestationObject
+            ? { clientDataJSON: r.clientDataJSON, attestationObject: r.attestationObject, authenticatorData: r.authenticatorData,
+                publicKey: r.publicKey, publicKeyAlgorithm: -7, transports: ["internal"] }
+            : { clientDataJSON: r.clientDataJSON, authenticatorData: r.authenticatorData, signature: r.signature, userHandle: r.userHandle };
+          return made(PublicKeyCredential.prototype, {
+            id: r.id, rawId: decode(r.id), type: "public-key", authenticatorAttachment: "platform", response: answer,
+            getClientExtensionResults: () => ({}),
+            toJSON: () => ({ id: r.id, rawId: r.id, type: "public-key", authenticatorAttachment: "platform", clientExtensionResults: {}, response }),
+          });
+        };
+        // Its page's name for a request, to take that one back.
+        const page = Math.random().toString(36).slice(2);
+        let requests = 0;
+        const ask = async (kind, options, signal) => {
+          if (signal && signal.aborted) throw signal.reason;
+          const token = page + ":" + ++requests;
+          const listed = (kind === "create" ? options.excludeCredentials : options.allowCredentials) || [];
+          const above = [...(location.ancestorOrigins || [])];
+          const body = {
+            token, challenge: encode(options.challenge), credentials: listed.map((c) => encode(c.id)),
+            crossOrigin: above.some((origin) => origin !== location.origin),
+            ...(kind === "create" ? {
+              rp: options.rp.id, user: encode(options.user.id),
+              algorithms: (options.pubKeyCredParams || []).filter((p) => p.type === "public-key").map((p) => p.alg),
+              attachment: options.authenticatorSelection && options.authenticatorSelection.authenticatorAttachment,
+            } : { rp: options.rpId }),
+          };
+          let stop;
+          const stopped = new Promise((_, reject) => {
+            if (!signal) return;
+            stop = () => { native("webauthn.cancel", [{ token }]).catch(() => {}); reject(signal.reason); };
+            signal.addEventListener("abort", stop, { once: true });
+          });
+          try {
+            const reply = await Promise.race([native("webauthn." + kind, [body]), stopped]);
+            if (reply && reply.refused === "TypeError") throw new TypeError(reply.message);
+            if (!reply || reply.refused) throw new DOMException(reply ? reply.message : "", reply ? reply.refused : "NotAllowedError");
+            return credential(reply);
+          } finally {
+            if (stop) signal.removeEventListener("abort", stop);
+          }
+        };
+        for (const kind of ["create", "get"]) {
+          const own = CredentialsContainer.prototype[kind];
+          Object.defineProperty(CredentialsContainer.prototype, kind, { configurable: true, enumerable: true, writable: true, value: {
+            [kind](options) {
+              if (!options || !options.publicKey) return own.apply(this, arguments);
+              // No list under a field to offer them in: nothing to answer.
+              if (options.mediation === "conditional") return Promise.reject(new DOMException("Conditional mediation is not supported.", "NotSupportedError"));
+              return ask(kind, options.publicKey, options.signal);
+            },
+          }[kind] });
+        }
+        const says = (name, value) => Object.defineProperty(PublicKeyCredential, name, { configurable: true, enumerable: true, writable: true, value });
+        says("isUserVerifyingPlatformAuthenticatorAvailable", () => native("webauthn.available").then((yes) => yes === true, () => false));
+        says("isConditionalMediationAvailable", () => Promise.resolve(false));
+      }
       // Chrome's APIs take a callback last, or return a promise without one.
       const call = (api) => (...args) => {
         const callback = args.length && typeof args[args.length - 1] === "function" ? args.pop() : null;
@@ -7499,6 +7614,9 @@ enum ExtensionShims {
     private static func run(_ api: String, _ args: [Any], context: WKWebExtensionContext, owner: Extensions) async throws -> Any? {
         if api.hasPrefix("devtools.") {
             return try await ExtensionDevtools.run(api, args, context: context, owner: owner)
+        }
+        if api.hasPrefix("webauthn.") {
+            return try await ExtensionAuthenticator.run(api, args, context: context, owner: owner)
         }
         guard let browser = owner.browser else { throw Unsupported(what: "No browser window") }
         let first = args.first

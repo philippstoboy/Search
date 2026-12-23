@@ -229,8 +229,15 @@ struct SplitDropMark<Label: View>: View {
     }
 }
 
+// Written out rather than with @Entry: its macro comes with Xcode alone, and
+// this builds with the Command Line Tools too.
+private struct BlankPreviewKey: EnvironmentKey { static let defaultValue: Bool = false }
+
 extension EnvironmentValues {
-    @Entry var blankPreview = false
+    var blankPreview: Bool {
+        get { self[BlankPreviewKey.self] }
+        set { self[BlankPreviewKey.self] = newValue }
+    }
 }
 
 struct BlankField: View {

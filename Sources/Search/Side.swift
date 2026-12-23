@@ -3109,24 +3109,47 @@ struct LiveMatch: ViewModifier {
     }
 }
 
+// Written out rather than with @Entry: its macro comes with Xcode alone, and
+// this builds with the Command Line Tools too.
+private struct InSpaceMapKey: EnvironmentKey { static let defaultValue: Bool = false }
+private struct PageInSightKey: EnvironmentKey { static let defaultValue: Bool = true }
+private struct PinCornerKey: EnvironmentKey { static let defaultValue: CGFloat = PinCorner.rounded.ratio }
+private struct PinBareKey: EnvironmentKey { static let defaultValue: Bool = false }
+private struct ArcSidebarKey: EnvironmentKey { static let defaultValue: Bool = false }
+
 extension EnvironmentValues {
     /// Drawn in the map of every space's rows beside the column
     /// (SideBar.pages), out of sight until a space comes in: not the
     /// column's own rows, for what glides and what the bench counts.
-    @Entry var inSpaceMap = false
+    var inSpaceMap: Bool {
+        get { self[InSpaceMapKey.self] }
+        set { self[InSpaceMapKey.self] = newValue }
+    }
     /// False for a page the swipe keeps out of sight: the column's own rows
     /// hidden while it moves (SwipeHides), a page of the map parked
     /// (SwipeShift). What may start work only where seen, as a live
     /// square's border.
-    @Entry var pageInSight = true
+    var pageInSight: Bool {
+        get { self[PageInSightKey.self] }
+        set { self[PageInSightKey.self] = newValue }
+    }
     /// A pinned square's corner radius as a share of its shorter edge
     /// (Preferences.pinCorner). Rounded (9/34) unless chosen.
-    @Entry var pinCorner: CGFloat = PinCorner.rounded.ratio
+    var pinCorner: CGFloat {
+        get { self[PinCornerKey.self] }
+        set { self[PinCornerKey.self] = newValue }
+    }
     /// The space's own pins: no grey at rest, only under the pointer or live
     /// (Zen). The pins every space keeps keep their field.
-    @Entry var pinBare = false
+    var pinBare: Bool {
+        get { self[PinBareKey.self] }
+        set { self[PinBareKey.self] = newValue }
+    }
     /// Arc-inspired sidebar chrome, enabled via `Preferences.arcSidebar`.
-    @Entry var arcSidebar = false
+    var arcSidebar: Bool {
+        get { self[ArcSidebarKey.self] }
+        set { self[ArcSidebarKey.self] = newValue }
+    }
 }
 
 /// A live pinned square's border with Pinned squares in colour: its icon's

@@ -206,6 +206,16 @@ final class ExtensionPopup: NSObject, WKUIDelegate, WKNavigationDelegate, NSPopo
         return NSSize(width: min(800, max(25, size.width.rounded(.up))), height: min(600, max(25, size.height.rounded(.up))))
     }
 
+    /// Keeps this extension's popup up while the Mac asks its owner
+    /// something for it (ExtensionAuthenticator): that question takes the
+    /// focus, and a popup closes when it loses it. Until what it returns is
+    /// called.
+    func hold(_ id: String) -> () -> Void {
+        guard extensionID == id, let popover else { return {} }
+        popover.behavior = .applicationDefined
+        return { [weak popover] in popover?.behavior = .transient }
+    }
+
     /// Forgotten with its extension.
     static func forget(_ id: String) { lastSize[id] = nil }
 

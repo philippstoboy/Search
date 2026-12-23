@@ -1,7 +1,14 @@
 import SwiftUI
 
+// Written out rather than with @Entry: its macro comes with Xcode alone, and
+// this builds with the Command Line Tools too.
+private struct OnAccountGlassKey: EnvironmentKey { static let defaultValue: Bool = false }
+
 private extension EnvironmentValues {
-    @Entry var onAccountGlass = false
+    var onAccountGlass: Bool {
+        get { self[OnAccountGlassKey.self] }
+        set { self[OnAccountGlassKey.self] = newValue }
+    }
 }
 
 /// The accounts kept for a site, hanging from the sign-in box the caret is

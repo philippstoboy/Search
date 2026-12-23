@@ -161,7 +161,7 @@ enum TidyTitles {
         let line = title.split(whereSeparator: \.isNewline).joined(separator: " ")
         let at = place(of: address)
         let prompt = "Title: \(line.prefix(300))\n" + (at.isEmpty ? "" : "Where: \(at)\n") + "Short title:"
-        #if compiler(>=6.4)
+        #if canImport(FoundationModels, _version: 2)
         let options = GenerationOptions(samplingMode: .greedy, maximumResponseTokens: 24)
         #else
         let options = GenerationOptions(sampling: .greedy, maximumResponseTokens: 24)
