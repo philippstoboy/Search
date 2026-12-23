@@ -11,6 +11,13 @@ in [ROADMAP.md](ROADMAP.md).
 
 ## Unreleased
 
+### Added
+- Touch ID in an extension: a password manager that unlocks with a fingerprint in Chrome does so here too. Its own pages can make a passkey and use it, behind Touch ID, the watch or the Mac's password; the key is made in this Mac's Secure Enclave, kept per extension and profile, and removed with the extension. WebKit says there is no authenticator on those pages and refuses every request, so NordPass's biometric unlock couldn't be turned on. The popup that asked stays open behind the question. `python3 Tests/extension_touch_id.py`
+
+### Fixed
+- NordPass no longer loses the key it seals its data with each time Search starts. Search runs a Manifest V3 background that keeps a CryptoKey in a page of its own, where WebKit can store one, unless it uses what only a service worker has; "registration" in an address, "clients" in an error's text and a message listener on some other object counted as that. Only the worker's own now does. `python3 Tests/extension_worker_cryptokey.py`, `swift test --filter ExtensionKeyStorageTests`
+- Search builds with Apple's Command Line Tools alone, without Xcode: `./build.sh` picks the macOS 26 SDK there, and nothing it compiles needs a macro only Xcode ships. The icon's Dark and Tinted styles still need Xcode.
+
 ### Held back
 
 Not in this version, kept on main for a later one:

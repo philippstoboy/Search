@@ -99,6 +99,19 @@ BUILD="$(date +%Y%m%d%H%M)"
 # older Mac is not handed a build it can't open.
 MINIMUM="14.0"
 
+# With the Command Line Tools alone, no Xcode: SwiftUI's macros aren't among
+# them, and from the macOS 27 SDK on @State is one, so nothing builds. The
+# newest SDK from before that is used instead, when there is one here. The
+# app then carries that SDK's version (see vtool below), and its looks.
+if [ -z "${SDKROOT:-}" ] && [[ "$(xcode-select -p 2>/dev/null)" == */CommandLineTools ]]; then
+  for CANDIDATE in $(ls -d /Library/Developer/CommandLineTools/SDKs/MacOSX26*.sdk 2>/dev/null | sort -rV); do
+    [ -L "$CANDIDATE" ] && continue
+    export SDKROOT="$CANDIDATE"
+    echo "no Xcode here: building with $(basename "$SDKROOT")"
+    break
+  done
+fi
+
 # -Osize for a release: 14% less binary (5.39 → 4.65 MB) at the same speed —
 # launch 337 against 338 ms, a scroll frame 0.26 against 0.25 ms, a key typed
 # 0.41 ms either way, measured interleaved on 1.0.4 (27 Sep 2026).
@@ -205,7 +218,7 @@ cp "$BINARY" "$APP/Contents/MacOS/$NAME"
 # native build system wrote sdk 27.0 from the same sources), and the app came
 # out in macOS 14's looks on every Mac. The SDK it really was built with is
 # put back; the oldest macOS stays as it is.
-SDK="$(xcrun --sdk macosx --show-sdk-version)"
+SDK="$(xcrun ${SDKROOT:+--sdk "$SDKROOT"} --show-sdk-version)"
 vtool -set-build-version macos "$MINIMUM" "$SDK" -replace \
   -output "$APP/Contents/MacOS/$NAME.sdk" "$APP/Contents/MacOS/$NAME"
 mv "$APP/Contents/MacOS/$NAME.sdk" "$APP/Contents/MacOS/$NAME"
